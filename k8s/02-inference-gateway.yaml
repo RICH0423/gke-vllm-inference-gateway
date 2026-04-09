@@ -1,0 +1,70 @@
+# ===================================================================
+# GKE Inference Gateway Configurations
+# ===================================================================
+
+# 1. Define the InferencePool
+# This CRD groups our vLLM Pods and tells the Gateway to use 
+# queue-based load balancing and prefix-caching awareness for them.
+apiVersion: inference.networking.gke.io/v1
+kind: InferencePool
+metadata:
+  name: gemma-4-31b-pool
+  namespace: default
+spec:
+  # Route traffic to any pod with the app: vllm-gemma label
+  selector:
+    matchLabels:
+      app: vllm-gemma
+  # The service port configured in the vLLM deployment
+  targetPort: 8000
+
+---
+# 2. Define the InferenceModel
+# Links the OpenAI compatible model endpoint to the InferencePool
+apiVersion: inference.networking.gke.io/v1
+kind: InferenceModel
+metadata:
+  name: gemma-4-31b-model
+  namespace: default
+spec:
+  modelName: gemma-4-31b # This matches the --model name vLLM uses
+  poolRef:
+    name: gemma-4-31b-pool
+
+---
+# 3. Create a Gateway to accept internal traffic
+apiVersion: gateway.networking.k8s.io/v1beta1
+kind: Gateway
+metadata:
+  name: ai-inference-gateway
+  namespace: default
+spec:
+  # Using the GKE internal Gateway Class for the ILB (Internal Load Balancer)
+  gatewayClassName: gke-l7-rilb
+  listeners:
+    - name: http
+      protocol: HTTP
+      port: 80
+
+---
+# 4. Create an HTTPRoute to send traffic from the Gateway to the InferencePool
+apiVersion: gateway.networking.k8s.io/v1beta1
+kind: HTTPRoute
+metadata:
+  name: vllm-inference-route
+  namespace: default
+spec:
+  parentRefs:
+    - name: ai-inference-gateway
+  rules:
+    - matches:
+        # Match OpenAI completion/chat API paths
+        - path:
+            type: PathPrefix
+            value: /v1
+      backendRefs:
+        # Instead of routing to a standard Service, route to the InferencePool
+        - group: inference.networking.gke.io
+          kind: InferencePool
+          name: gemma-4-31b-pool
+          port: 8000

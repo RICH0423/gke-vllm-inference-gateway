@@ -1,0 +1,102 @@
+# ===================================================================
+# Kubernetes Configurations for vLLM with GCS FUSE and L4 GPUs
+# ===================================================================
+
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: vllm-sa
+  namespace: default
+  annotations:
+    # ⚠️ Replace <PROJECT_ID> with your actual GCP Project ID when applying, 
+    # or let Terraform template this file for you.
+    iam.gke.io/gcp-service-account: gke-vllm-gcs-fuse@<PROJECT_ID>.iam.gserviceaccount.com
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gemma-4-31b-deployment
+  namespace: default
+  labels:
+    app: vllm-gemma
+spec:
+  # Base replicas. HPA will manage this moving forward.
+  replicas: 1
+  selector:
+    matchLabels:
+      app: vllm-gemma
+  template:
+    metadata:
+      labels:
+        app: vllm-gemma
+      annotations:
+        # Enable GCS FUSE for this Pod
+        gke-gcsfuse/volumes: "true"
+        # Optional: Optimize FUSE performance for AI workloads
+        gke-gcsfuse/memory-limit: "0" # Disable memory limits for fuse pod
+    spec:
+      serviceAccountName: vllm-sa
+      # Ensure Pod lands on GPU nodes
+      nodeSelector:
+        cloud.google.com/gke-accelerator: nvidia-l4
+      # Tolerate the taint placed by Terraform on the GPU node pool
+      tolerations:
+        - key: nvidia.com/gpu
+          operator: Exists
+          effect: NoSchedule
+      containers:
+        - name: vllm
+          # Pull the latest vLLM OpenAI compatible server image
+          image: vllm/vllm-openai:latest
+          command:
+            - python3
+            - -m
+            - vllm.entrypoints.openai.api_server
+          args:
+            # Note: Assuming your GCS bucket mounts at /data and contains the weights
+            - --model=/data/gemma-4-31b
+            - --tensor-parallel-size=4
+            - --gpu-memory-utilization=0.95
+            - --enable-prefix-caching
+            - --max-model-len=16384
+            - --port=8000
+          ports:
+            - containerPort: 8000
+              name: http
+          resources:
+            requests:
+              cpu: "16"
+              memory: "64Gi"
+              # Ensure vLLM gets all 4 L4 GPUs on the g2-standard-48 instance
+              nvidia.com/gpu: "4"
+            limits:
+              cpu: "32"
+              memory: "128Gi"
+              nvidia.com/gpu: "4"
+          volumeMounts:
+            - name: model-volume
+              mountPath: /data
+      volumes:
+        - name: model-volume
+          csi:
+            driver: gcsfuse.csi.storage.gke.io
+            # ⚠️ Replace <BUCKET_NAME> with the bucket created by Terraform
+            volumeAttributes:
+              bucketName: "<BUCKET_NAME>"
+              mountOptions: "implicit-dirs"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: vllm-service
+  namespace: default
+spec:
+  # Must be ClusterIP for the Inference Gateway to route to it
+  type: ClusterIP
+  selector:
+    app: vllm-gemma
+  ports:
+    - protocol: TCP
+      port: 8000
+      targetPort: 8000
+      name: http
