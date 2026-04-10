@@ -1,0 +1,13 @@
+# Required
+project_id = "my-gcp-project-id"
+
+# Optional (defaults shown)
+# region             = "us-central1"
+# cluster_name       = "ai-inference-cluster"
+# gpu_machine_type   = "g2-standard-48"
+# gpu_count          = 4
+# gpu_pool_min_nodes = 1
+# gpu_pool_max_nodes = 3
+# service_account_id = "gke-vllm-gcs-fuse"
+# k8s_namespace      = "default"
+# k8s_service_account = "vllm-sa"

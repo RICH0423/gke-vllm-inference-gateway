@@ -8,7 +8,7 @@ metadata:
   name: vllm-sa
   namespace: default
   annotations:
-    # ⚠️ Replace <PROJECT_ID> with your actual GCP Project ID when applying, 
+    # Replace <PROJECT_ID> with your actual GCP Project ID when applying,
     # or let Terraform template this file for you.
     iam.gke.io/gcp-service-account: gke-vllm-gcs-fuse@<PROJECT_ID>.iam.gserviceaccount.com
 ---

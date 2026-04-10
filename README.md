@@ -65,14 +65,26 @@ graph TD
 
 ```text
 .
+├── .github/workflows/        # CI pipeline (Terraform validation, YAML lint)
 ├── terraform/                # Infrastructure as Code (GCP Resources)
-│   └── main.tf               # GKE, Node Pools, GCS Bucket, IAM
+│   ├── main.tf               # Root module — composes child modules
+│   ├── variables.tf          # Input variables
+│   ├── outputs.tf            # Output values
+│   ├── terraform.tfvars.example  # Example variable values
+│   └── modules/
+│       ├── gke/              # GKE cluster & GPU node pool
+│       ├── storage/          # GCS bucket for model weights
+│       └── iam/              # Workload Identity & IAM bindings
 ├── k8s/                      # Kubernetes Manifests
 │   ├── 01-vllm-deployment.yaml # vLLM Deployment with GCS FUSE
 │   └── 02-inference-gateway.yaml # GKE Inference Gateway (IGW) setup
-├── plan.md                   # Detailed Architectural Design
-├── BUILD_TEST_GUIDE.md       # Step-by-step setup and verification guide
-└── TODO.md                   # Roadmap and pending features
+├── docs/                     # English documentation
+│   ├── ARCHITECTURE.md       # Detailed architecture design
+│   ├── BUILD_AND_TEST_GUIDE.md # Step-by-step setup & verification guide
+│   └── ROADMAP.md            # Roadmap and pending features
+├── plan.md                   # 架構規劃文件 (Architecture design, Chinese)
+├── BUILD_TEST_GUIDE.md       # 建置與測試指南 (Build & test guide, Chinese)
+└── TODO.md                   # 開發路線圖 (Roadmap, Chinese)
 ```
 
 ---
@@ -140,7 +152,7 @@ kubectl run curl-test --image=curlimages/curl -it --rm -- \
 
 ---
 
-## 📈 Roadmap (See TODO.md)
+## 📈 Roadmap (See [docs/ROADMAP.md](docs/ROADMAP.md) or [TODO.md](TODO.md))
 - [ ] Implement **Horizontal Pod Autoscaling (HPA)** using vLLM queue metrics.
 - [ ] Integrate **Google Managed Prometheus** for deep observability.
 - [ ] Evaluate **LiteLLM** for enterprise-grade API management (Keys, Quotas, Semantic Caching).
