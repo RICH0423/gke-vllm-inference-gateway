@@ -3,7 +3,7 @@
 # ===================================================================
 
 # 1. Define the InferencePool
-# This CRD groups our vLLM Pods and tells the Gateway to use 
+# This CRD groups our vLLM Pods and tells the Gateway to use
 # queue-based load balancing and prefix-caching awareness for them.
 apiVersion: inference.networking.gke.io/v1
 kind: InferencePool
